@@ -1,0 +1,133 @@
+{
+  "manifest_version": "0.3",
+  "name": "apple-pdf-mcp",
+  "display_name": "PDF",
+  "version": "1.0.0",
+  "description": "PDFKit's document, page, text, search, outline, annotation and write surface, with its own names, plus page rendering, redaction and password removal",
+  "long_description": "A local MCP server written in Swift that exposes what PDFKit offers developers, with PDFKit's own names and page indexes counted from 0. Reading: document properties and permissions, pages and their boxes, text of pages or of a selection, string search with PDFKit's options and line bounds, the outline, and every annotation property including form widgets. Writing: outline entries, all thirteen annotation subtypes (add, update, remove), page insertion from other PDFs, blank pages and images, page removal, exchange, rotation and box changes, document attributes, and a write tool for PDFKit's write options (owner and user passwords, access permissions, burning annotations in). pdf_render_pages draws pages to PNG files in ~/Downloads and returns their paths, stopping at the time limit and saying where to continue; another server that recognises text in images can read the files.\n\nEvery listing returns one page of what exists and says how to reach the rest. Every tool that writes puts its result at a new path in ~/Downloads, reads the file back to check the change took effect, and never overwrites or changes anything that exists. A call that runs longer than 60 seconds is abandoned; a render call stops earlier and reports the pages it did. One call renders at most 100 pages.\n\nTwo tools are this server's own code, because PDFKit offers nothing for them. pdf_redact_pages paints rectangles and replaces each listed page, whole, with an image, so that page loses all its text, annotations, form fields and images; the file is built from the pages, so no metadata stream or earlier revision goes with it, and every word read under a rectangle is replaced in outline labels and document attributes. PDFKit's redaction markup cannot be applied. pdf_remove_password rebuilds the document from its pages, because a document PDFKit unlocked is written encrypted again. Outline edits also build the new file from the pages, because PDFKit writes outline changes no other way.\n\nNot possible with public PDFKit, and so not offered: cryptographic signatures, page labels, file attachments, the Polygon, PolyLine, Squiggly, Caret, Sound, Movie and 3D annotation types, and text recognition. PDFKit's PDF/A and linearized output options have no effect and are left out. An annotation added without a userName gets an empty one, because PDFKit would otherwise write the full name of the macOS account as its author.\n\nThe server reads PDFs in ~/Desktop, ~/Documents, ~/Downloads and ~/Code and creates new files only in ~/Downloads, fixed by the macOS App Sandbox. macOS asks for permission the first time a call reaches Desktop, Documents or Downloads. A document password is an argument, and it is never in a result, an error or the log.\n\nNot affiliated with or endorsed by Apple Inc.",
+  "author": {
+    "name": "eneko-codes",
+    "url": "https://github.com/eneko-codes"
+  },
+  "homepage": "https://github.com/eneko-codes/apple-pdf-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eneko-codes/apple-pdf-mcp"
+  },
+  "license": "MIT",
+  "icon": "icon.png",
+  "keywords": [
+    "pdf",
+    "pdfkit",
+    "documents",
+    "macos"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/apple-pdf-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/apple-pdf-mcp",
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "pdf_status",
+      "description": "Reports the folders this server reads, the one it creates files in, and the program's path. Opens no folder."
+    },
+    {
+      "name": "pdf_get_document",
+      "description": "Reads a PDF's PDFDocument properties: version, encryption, lock state, permissions, page count and document attributes; one attribute can be read whole through a window. A locked PDF is reported as locked."
+    },
+    {
+      "name": "pdf_list_pages",
+      "description": "Lists the pages of a PDF with label, rotation, character count, annotation count and the five boxes; limit and offset page through them, and one page can be read with its label whole. Pages are numbered from 0."
+    },
+    {
+      "name": "pdf_get_text",
+      "description": "Reads the text of a page range in a window, or selects text on one page by rectangle, character range, point and granularity, or two points, with line bounds. Says when the pages have no text layer."
+    },
+    {
+      "name": "pdf_find_string",
+      "description": "Searches a PDF with PDFDocument.findString and PDFKit's compare options, optionally within a range of pages; returns page, range, bounds, line bounds and outline label of each hit and where its outline entry is. Pages are numbered from 0."
+    },
+    {
+      "name": "pdf_list_outline",
+      "description": "Lists the PDFOutline tree depth first with index path, label, destination and action; limit and offset page through it, and one entry can be read whole through a window. Pages are numbered from 0."
+    },
+    {
+      "name": "pdf_insert_outline",
+      "description": "Inserts outline entries with a label and a destination or action, and writes a new PDF."
+    },
+    {
+      "name": "pdf_update_outline",
+      "description": "Changes the label, open state, destination or action of outline entries, and writes a new PDF."
+    },
+    {
+      "name": "pdf_remove_outline",
+      "description": "Removes outline entries with their children, and writes a new PDF."
+    },
+    {
+      "name": "pdf_list_annotations",
+      "description": "Lists every PDFAnnotation, form widgets included, with all the properties of its type, optionally within a range of pages; limit and offset page through them. Pages are numbered from 0."
+    },
+    {
+      "name": "pdf_add_annotation",
+      "description": "Adds annotations of any of the thirteen PDFKit subtypes (Text, Link, FreeText, Line, Square, Circle, Highlight, Underline, StrikeOut, Ink, Stamp, Popup, Widget) and writes a new PDF."
+    },
+    {
+      "name": "pdf_update_annotation",
+      "description": "Changes annotation properties, raw PDF keys and widget values (form filling), and writes a new PDF."
+    },
+    {
+      "name": "pdf_remove_annotation",
+      "description": "Removes annotations by page index and index, and writes a new PDF."
+    },
+    {
+      "name": "pdf_insert_pages",
+      "description": "Inserts copies of pages of other PDFs, or blank pages, at a position, and writes a new PDF."
+    },
+    {
+      "name": "pdf_insert_images",
+      "description": "Makes pages from images and inserts them into a PDF, or starts a new PDF made of them, and writes it."
+    },
+    {
+      "name": "pdf_remove_pages",
+      "description": "Removes pages by index and writes a new PDF."
+    },
+    {
+      "name": "pdf_exchange_pages",
+      "description": "Swaps pairs of pages and writes a new PDF."
+    },
+    {
+      "name": "pdf_update_page",
+      "description": "Sets page rotation and the bounds of a display box, and writes a new PDF."
+    },
+    {
+      "name": "pdf_set_document_attributes",
+      "description": "Sets or clears title, author, subject, creator, producer, keywords and dates, and writes a new PDF."
+    },
+    {
+      "name": "pdf_write",
+      "description": "Writes a copy with PDFDocument's write options: owner and user passwords, access permissions, burning annotations in."
+    },
+    {
+      "name": "pdf_render_pages",
+      "description": "Draws pages to PNG files in a folder inside ~/Downloads and returns their paths; stops at the time limit and says which page to continue from. Never replaces a file."
+    },
+    {
+      "name": "pdf_redact_pages",
+      "description": "Paints rectangles on pages and replaces each listed page, whole, with an image, so the page keeps no text, annotations, form fields or images; the file is built from the pages and the words read under the rectangles are replaced in outline labels and document attributes. Writes a new PDF. This server's own code."
+    },
+    {
+      "name": "pdf_remove_password",
+      "description": "Opens a PDF with its password and writes an unencrypted copy built from its pages. This server's own code."
+    }
+  ],
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": [
+      "darwin"
+    ]
+  }
+}
