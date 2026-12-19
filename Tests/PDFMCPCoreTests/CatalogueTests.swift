@@ -101,16 +101,16 @@ struct CatalogueTests {
         #expect(description.contains("\(ToolCatalog.maximumRenderedPages) pages"))
     }
 
-    @Test("The server answers initialize and tools/list over the protocol")
+    @Test("The server answers server/discover and tools/list over the protocol")
     func protocolSurface() async throws {
         let workspace = try Workspace()
         let handler = PDFMCPServer.handler(tools: workspace.tools, log: { _ in })
         let initialised = try #require(
-            await handler.respond(to: #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#))
+            await handler.respond(to: #"{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#))
         #expect(initialised.contains("apple-pdf-mcp"))
         #expect(initialised.contains(PDFMCPServer.version))
         let listed = try #require(
-            await handler.respond(to: #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#))
+            await handler.respond(to: #"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#))
         for tool in ToolCatalog.all() { #expect(listed.contains("\"\(tool.name)\"")) }
     }
 
