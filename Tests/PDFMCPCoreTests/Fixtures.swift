@@ -58,8 +58,17 @@ final class Workspace {
         return url.path
     }
 
+    private static let removing: Set<String> = [
+        ToolCatalog.removeOutlineName, ToolCatalog.removeAnnotationName, ToolCatalog.removePagesName,
+        ToolCatalog.removePasswordName,
+    ]
+
     func call(_ name: String, _ arguments: [String: Value]) async -> ToolOutput {
-        await tools.handle(ToolCall(name: name, arguments: arguments))
+        var given = arguments
+        if Self.removing.contains(name), given["expected_name"] == nil, let path = given["path"]?.stringValue {
+            given["expected_name"] = .string(URL(fileURLWithPath: path).lastPathComponent)
+        }
+        return await tools.handle(ToolCall(name: name, arguments: given))
     }
 
     func succeed(_ name: String, _ arguments: [String: Value]) async throws -> String {

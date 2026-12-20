@@ -140,7 +140,7 @@ struct ReadToolsTests {
         #expect(paged.hasPrefix("Showing 1–1 of 2 hits. Pass offset=1 for the next page."))
         let empty = try await workspace.succeed(
             "pdf_find_string", ["path": .string(path), "query": "absent"])
-        #expect(empty.contains("does not prove the text is absent"))
+        #expect(empty.contains("does not prove the text is absent") && empty.contains("pdf_render_pages"))
         let bad = try await workspace.fail(
             "pdf_find_string", ["path": .string(path), "query": "a", "options": ["numeric"]])
         #expect(bad.contains("is not one of"))

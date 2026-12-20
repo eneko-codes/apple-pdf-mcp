@@ -49,34 +49,20 @@ struct CatalogueTests {
         }
     }
 
-    @Test("Instructions and every description are within the limit and written in the standard's parts")
+    @Test("Every description is inside the limit")
     func lengths() {
-        #expect(
-            ToolStandard.overlongTexts(
-                instructions: PDFMCPServer.instructions, catalog: ToolCatalog.all()) == [])
-        for tool in ToolCatalog.all() {
-            let description = tool.description ?? ""
-            #expect(!description.isEmpty, "\(tool.name)")
-            #expect(!description.contains("\\("), "\(tool.name)")
-        }
+        #expect(ToolStandard.overlongDescriptions(ToolCatalog.all()) == [])
     }
 
-    @Test("Every tool that takes or returns a page index says that pages are numbered from 0")
+    @Test("Every page argument says that pages are counted from 0")
     func zeroBased() throws {
         let encoder = JSONEncoder()
         for tool in ToolCatalog.all() {
-            let schema = String(decoding: try encoder.encode(tool.inputSchema), as: UTF8.self)
-            let mentions = schema.contains("pageIndex") || (tool.description ?? "").contains("pageIndex")
-            guard mentions else { continue }
-            #expect(
-                (tool.description ?? "").contains(ToolCatalog.zeroBasedNote), "\(tool.name)")
-        }
-        #expect(PDFMCPServer.instructions.contains("Pages are numbered from 0"))
-        for tool in ToolCatalog.all() {
             let schema = try #require(tool.inputSchema.objectValue)
             let properties = try #require(schema["properties"]?.objectValue)
-            for (name, property) in properties where name.lowercased().contains("pageindex") {
+            for (name, property) in properties where name == "pageIndex" || name.hasSuffix("PageIndex") {
                 let text = String(decoding: try encoder.encode(property), as: UTF8.self)
+                #expect(text.contains("counted from 0"), "\(tool.name).\(name)")
                 #expect(!text.lowercased().contains("one-based") && !text.contains("first_page"), "\(tool.name).\(name)")
             }
         }

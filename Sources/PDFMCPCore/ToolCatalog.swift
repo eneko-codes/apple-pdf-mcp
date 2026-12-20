@@ -96,12 +96,16 @@ public enum ToolCatalog {
         return .object(schema)
     }
 
-    static func string(_ description: String) -> Value {
-        ["type": "string", "description": .string(description)]
+    static func string(_ description: String, maxLength: Int? = nil) -> Value {
+        var schema: [String: Value] = ["type": "string", "description": .string(description)]
+        if let maxLength { schema["maxLength"] = .int(maxLength) }
+        return .object(schema)
     }
 
-    static func boolean(_ description: String) -> Value {
-        ["type": "boolean", "description": .string(description)]
+    static func boolean(_ description: String, default fallback: Bool? = nil) -> Value {
+        var schema: [String: Value] = ["type": "boolean", "description": .string(description)]
+        if let fallback { schema["default"] = .bool(fallback) }
+        return .object(schema)
     }
 
     static func integer(_ description: String, range: ClosedRange<Int>, default fallback: Int? = nil)
@@ -119,58 +123,57 @@ public enum ToolCatalog {
         ["type": "number", "description": .string(description)]
     }
 
-    static func array(
-        _ description: String, items: Value, maxItems: Int = maximumItems
-    ) -> Value {
+    static func array(_ description: String, items: Value, maxItems: Int = maximumItems) -> Value {
         [
-            "type": "array", "description": .string("\(description) At most \(maxItems) entries."),
+            "type": "array", "description": .string(description),
             "items": items, "maxItems": .int(maxItems),
         ]
     }
 
-    static func choice(_ description: String, values: [String]) -> Value {
-        [
+    static func choice(_ description: String, values: [String], default fallback: String? = nil) -> Value {
+        var schema: [String: Value] = [
             "type": "string", "description": .string(description),
             "enum": .array(values.map { .string($0) }),
         ]
+        if let fallback { schema["default"] = .string(fallback) }
+        return .object(schema)
     }
 
     static func free(_ description: String) -> Value {
         ["type": "object", "description": .string(description)]
     }
 
-    static let rectHelp = "{x, y, width, height} in page space: points, origin at the bottom left of the page."
-    static let pointHelp = "{x, y} in page space: points, origin at the bottom left of the page."
+    static func shape(_ properties: [String: Value], required: [String] = []) -> Value {
+        object(properties: properties, required: required)
+    }
 
-    static let pathHelp = """
-        Absolute path of a PDF inside ~/Desktop, ~/Documents, ~/Downloads or ~/Code, or one \
-        starting with ~, such as ~/Documents/invoice.pdf.
-        """
+    static let rectHelp = "Rectangle in points, origin at the bottom left of the page."
+    static let pointHelp = "Point in points, origin at the bottom left of the page."
 
-    static let outputHelp = """
-        File path (not a web address) of the new PDF this call writes, inside ~/Downloads, the \
-        only folder this server can create files in, such as ~/Downloads/invoice-edited.pdf. Nothing \
-        may exist there yet, and it cannot be a PDF this call reads.
-        """
+    static let rect = shape(
+        [
+            "x": number("Left edge."), "y": number("Bottom edge."),
+            "width": number("Width."), "height": number("Height."),
+        ], required: ["x", "y", "width", "height"])
 
-    static let passwordHelp = "The document's password, if it has one. Omit for an unprotected PDF."
+    static let point = shape(["x": number("Horizontal position."), "y": number("Vertical position.")], required: ["x", "y"])
 
-    static func limit(_ things: String, range: ClosedRange<Int>, default fallback: Int, order: String)
-        -> Value
-    {
-        integer(
-            "How many \(things) to return, \(range.lowerBound)–\(range.upperBound). Ordered \(order).",
-            range: range, default: fallback)
+    static let pathHelp = "Absolute path of a PDF, or one starting with ~."
+
+    static let outputHelp = "Path of the new PDF, inside ~/Downloads; nothing may exist there yet."
+
+    static let passwordHelp = "The document's password; omitted for an unprotected PDF."
+
+    static func limit(_ things: String, range: ClosedRange<Int>, default fallback: Int) -> Value {
+        integer("\(things) to return.", range: range, default: fallback)
     }
 
     static func offset(_ things: String) -> Value {
-        integer("How many \(things) to skip, to reach the next page of them.", range: offsetRange, default: 0)
+        integer("\(things) to skip.", range: offsetRange, default: 0)
     }
 
-    static let pageIndexHelp = "Index of the page counted from 0, as PDFKit does: 0 is the first page, 2 the third."
-
-    static func pageIndex(_ extra: String = "") -> Value {
-        integer("\(pageIndexHelp) \(extra)", range: pageIndexRange)
+    static func pageIndex(_ meaning: String) -> Value {
+        integer("\(meaning), counted from 0.", range: pageIndexRange)
     }
 
     static let readOnly = Tool.Annotations(
@@ -179,596 +182,412 @@ public enum ToolCatalog {
         readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false)
 
     static func writing(
-        _ base: [String: Value], required: [String] = [], passwordApplies: Bool = true
+        _ base: [String: Value], required: [String] = [], passwordApplies: Bool = true, removes: Bool = false
     ) -> Value {
         var properties = base
-        properties["path"] = string("PDF to take the edited copy from; it is never changed, and the result is a new file at outputURL. \(pathHelp)")
+        properties["path"] = string("PDF to copy and edit. \(pathHelp)")
         properties["outputURL"] = string(outputHelp)
+        if removes { properties["expected_name"] = expectedName }
         if passwordApplies { properties["password"] = string(passwordHelp) }
-        return object(properties: properties, required: ["path", "outputURL"] + required)
+        return object(properties: properties, required: ["path", "outputURL"] + (removes ? ["expected_name"] : []) + required)
     }
 
-    static let zeroBasedNote = """
-        Pages are numbered from 0, as PDFKit does: pageIndex 0 is the first page and 2 the third.
-        """
+    static let expectedName = string("The file name the PDF at path has now.")
 
-    static let authorNote = """
-        An annotation added without a userName gets an empty one, because PDFKit would otherwise \
-        write the full name of the macOS account as its author.
-        """
+    static let zeroBasedNote = "Pages are numbered from 0: pageIndex 0 is the first page."
 
-    static let receiptText = """
-        Returns the outputURL and the page count of the file written, read back from disk, \
-        and what the call changed.
-        """
+    static let indexPath = array(
+        "Position of an outline entry: the indexes of its ancestors from the top, ending with its own; [] is the root.",
+        items: integer("Index within the parent.", range: annotationIndexRange),
+        maxItems: maximumOutlineDepth)
+
+    static let destination = shape(
+        [
+            "pageIndex": pageIndex("Page of the destination"),
+            "point": point,
+            "zoom": number("Positive zoom factor; omitted, unspecified."),
+        ], required: ["pageIndex", "point"])
+
+    static let action = shape(
+        [
+            "type": choice("Kind of action.", values: ["GoTo", "URL", "Named", "ResetForm"]),
+            "destination": destination,
+            "URL": string("Address to open, for a URL action."),
+            "name": choice("Named action, for a Named action.", values: Names.namedActions.map(\.name)),
+            "fields": array("Field names, for a ResetForm action.", items: string("A field name.")),
+            "fieldsIncludedAreCleared": boolean("Whether the listed fields are the ones cleared."),
+        ], required: ["type"])
+
+    static let annotationTypeNames = Names.annotationTypes.map(\.name)
 
     static let status = Tool(
         name: statusName, title: "PDF folders and permissions",
-        description: """
-            Reports the folders this server reads, the one it creates files in, and the program's \
-            path. It opens no folder and reads no file, so it shows no macOS permission dialog and \
-            cannot tell whether macOS lets the server into a folder.
-
-            Returns a header naming ~/Desktop, ~/Documents, ~/Downloads and ~/Code (read) and \
-            ~/Downloads (new files), the program's path and its process ID, then one row per \
-            folder with its path, its access (read only, or read and create new files) and whether \
-            macOS asks for permission, then the steps in System Settings to grant a refused folder.
-            """,
+        description: "Shows the folders this server reads, the one it creates files in, and the program's path.",
         inputSchema: object(properties: [:]),
         annotations: readOnly, effect: .read, on: "folder")
 
     static let getDocument = Tool(
         name: getDocumentName, title: "Get a PDF document's properties",
-        description: """
-            Reads PDFDocument properties of one PDF. A locked PDF is reported as locked, with no \
-            further properties, instead of refused.
-
-            Returns majorVersion, minorVersion, isEncrypted, isLocked, permissionsStatus (none, \
-            user or owner), accessPermissions (the granted PDFAccessPermissions names), the \
-            allowsPrinting, allowsCopying, allowsDocumentChanges, allowsDocumentAssembly, \
-            allowsContentAccessibility, allowsCommenting and allowsFormFieldEntry flags, \
-            pageCount, outlineChildren and documentAttributes (title, author, subject, creator, \
-            producer, creationDate, modificationDate, keywords). Attribute values are cut at \
-            \(attributeWidth) characters; with attribute, that one attribute is returned whole, in \
-            a window of character_offset and max_characters, and a locked PDF is refused.
-            """,
+        description: "Reads the properties of a PDF: version, encryption, access rights, page count and document attributes.",
         inputSchema: object(
             properties: [
                 "path": string("PDF to read. \(pathHelp)"), "password": string(passwordHelp),
                 "attribute": choice(
-                    "Return only this document attribute, whole. keywords is read as its entries joined with a comma and a space.",
+                    "Read only this document attribute, whole.",
                     values: Names.documentAttributes.map(\.name)),
-                "character_offset": integer(
-                    "With attribute: how many characters of its value to skip.", range: offsetRange, default: 0),
+                "character_offset": integer("Characters to skip.", range: offsetRange, default: 0),
                 "max_characters": integer(
-                    "With attribute: the most characters of its value to return.", range: maxCharactersRange,
-                    default: defaultMaxCharacters),
+                    "Characters to return.", range: maxCharactersRange, default: defaultMaxCharacters),
             ],
             required: ["path"]),
         annotations: readOnly, effect: .read, on: "PDF document")
 
     static let listPages = Tool(
         name: listPagesName, title: "List a PDF's pages",
-        description: """
-            Lists the PDFPage properties of the pages of one PDF.
-
-            Returns \(defaultPageLimit) pages to a page, in page order, each with pageIndex, \
-            label, rotation, numberOfCharacters, annotationCount and the mediaBox, cropBox, \
-            bleedBox, trimBox and artBox rectangles, and how many pages exist. offset counts \
-            pages from 0, so offset=100 starts at pageIndex 100. label is cut at \
-            \(shortFieldWidth) characters; with pageIndex, that one page is returned and its label \
-            is read whole, in a window of character_offset and max_characters.
-
-            \(zeroBasedNote)
-
-            Refuses a locked PDF unless the correct password is given.
-            """,
+        description: "Lists the pages of a PDF with their label, rotation, character count, annotation count and page boxes.",
         inputSchema: object(
             properties: [
                 "path": string("PDF to read. \(pathHelp)"), "password": string(passwordHelp),
-                "limit": limit("pages", range: pageLimitRange, default: defaultPageLimit, order: "by page index"),
-                "offset": offset("pages"),
-                "pageIndex": pageIndex("Return only this page, with its label whole. Not with limit or offset."),
-                "character_offset": integer(
-                    "With pageIndex: how many characters of the label to skip.", range: offsetRange, default: 0),
+                "limit": limit("Pages", range: pageLimitRange, default: defaultPageLimit),
+                "offset": offset("Pages"),
+                "pageIndex": pageIndex("Show only this page, with its label whole"),
+                "character_offset": integer("Characters of the label to skip.", range: offsetRange, default: 0),
                 "max_characters": integer(
-                    "With pageIndex: the most characters of the label to return.", range: maxCharactersRange,
+                    "Characters of the label to return.", range: maxCharactersRange,
                     default: defaultMaxCharacters),
             ], required: ["path"]),
         annotations: readOnly, effect: .read, on: "PDF document")
 
     static let getText = Tool(
         name: getTextName, title: "Get the text of a PDF",
-        description: """
-            Reads text through PDFPage and PDFSelection. Without pageIndex it reads the \
-            string of the pages from firstPageIndex to lastPageIndex. With pageIndex it \
-            selects text on that page by exactly one of: rect (PDFPage.selection(for: rect)), \
-            range ({location, length} in the page's characters), point with granularity word or \
-            line (selectionForWord, selectionForLine), or point with endPoint \
-            (selection(from:to:)).
-
-            Returns for a page read: one block per page headed by its pageIndex, in a window of \
-            \(defaultMaxCharacters) characters. For a selection: pageIndex, string, bounds, and \
-            with byLine=true the lines (selectionsByLine) each with its string and bounds, \
-            \(defaultLineLimit) to a page. A document with no text layer, such as a scan, returns no \
-            text and says so; this tool does not recognise text in images.
-
-            Refuses a locked PDF unless the correct password is given.
-
-            \(zeroBasedNote)
-            """,
+        description: "Reads the text of a range of pages of a PDF, or selects text on one page by rectangle, character range or point.",
         inputSchema: object(
             properties: [
                 "path": string("PDF to read. \(pathHelp)"), "password": string(passwordHelp),
-                "firstPageIndex": pageIndex("First page to read. Default 0."),
-                "lastPageIndex": pageIndex("Last page to read, included. Default: the last page."),
-                "pageIndex": pageIndex("Select text on this page instead of reading whole pages."),
-                "rect": free("Select the text inside this rectangle. \(rectHelp)"),
-                "range": free("Select a range of characters of the page: {location, length}."),
-                "point": free("\(pointHelp) With endPoint, the start of the selection; otherwise needs granularity. A point that is not on text selects nothing, so take one inside a line's bounds."),
-                "endPoint": free("\(pointHelp) End of the selection that starts at point."),
+                "firstPageIndex": pageIndex("First page to read"),
+                "lastPageIndex": pageIndex("Last page to read, included"),
+                "pageIndex": pageIndex("Page on which to select text instead of reading whole pages"),
+                "rect": rect,
+                "range": shape(
+                    [
+                        "location": integer("First character of the range.", range: offsetRange),
+                        "length": integer("Number of characters.", range: offsetRange),
+                    ], required: ["location", "length"]),
+                "point": point,
+                "endPoint": point,
                 "granularity": choice("What to select around point.", values: ["word", "line"]),
-                "byLine": boolean("Also return the selection's lines with their bounds. Default false."),
-                "limit": limit("lines", range: lineLimitRange, default: defaultLineLimit, order: "as the selection reads"),
-                "offset": offset("lines"),
-                "character_offset": integer(
-                    "How many characters of the text to skip.", range: offsetRange, default: 0),
+                "byLine": boolean("Also list the selection's lines with their bounds.", default: false),
+                "limit": limit("Lines", range: lineLimitRange, default: defaultLineLimit),
+                "offset": offset("Lines"),
+                "character_offset": integer("Characters to skip.", range: offsetRange, default: 0),
                 "max_characters": integer(
-                    "The most characters of text to return.", range: maxCharactersRange,
+                    "Characters to return.", range: maxCharactersRange,
                     default: defaultMaxCharacters),
             ], required: ["path"]),
         annotations: readOnly, effect: .read, on: "PDF document")
 
     static let findString = Tool(
         name: findStringName, title: "Find text in a PDF",
-        description: """
-            Searches one PDF with PDFDocument.findString and the options given, and looks up \
-            the outline item of each hit.
-
-            Returns how many hits exist and \(defaultHitLimit) to a page, in the order PDFKit \
-            returns them, each with pageIndex, range {location, length}, string, bounds, lines \
-            (the bounds of each line the hit covers), outlineLabel (cut at \(outlineLabelWidth) \
-            characters) and outlineIndexPath, with which pdf_list_outline reads the label whole. \
-            firstPageIndex and lastPageIndex keep the hits on those pages and stop PDFKit's \
-            search past them where it can. No hits does not prove the text is absent: text inside \
-            images is not searched.
-
-            \(zeroBasedNote)
-
-            Refuses a locked PDF unless the correct password is given.
-            """,
+        description: "Searches a PDF for a text and lists each hit with its page, position and outline entry.",
         inputSchema: object(
             properties: [
                 "path": string("PDF to search. \(pathHelp)"), "password": string(passwordHelp),
-                "query": string("Text to find, at most \(longestQuery) characters."),
+                "query": string("Text to find.", maxLength: longestQuery),
                 "options": array(
-                    "NSString.CompareOptions to search with: caseInsensitive, literal, backwards, diacriticInsensitive. None given means an exact, case-sensitive search.",
+                    "Compare options; none given means an exact, case-sensitive search.",
                     items: choice("A compare option.", values: Names.findOptions.map(\.name)),
                     maxItems: Names.findOptions.count),
-                "firstPageIndex": pageIndex("First page to search. Default 0."),
-                "lastPageIndex": pageIndex("Last page to search, included. Default: the last page."),
-                "limit": limit("hits", range: hitLimitRange, default: defaultHitLimit, order: "as PDFKit returns them"),
-                "offset": offset("hits"),
+                "firstPageIndex": pageIndex("First page to search"),
+                "lastPageIndex": pageIndex("Last page to search, included"),
+                "limit": limit("Hits", range: hitLimitRange, default: defaultHitLimit),
+                "offset": offset("Hits"),
             ], required: ["path", "query"]),
         annotations: readOnly, effect: .read, on: "PDF document")
 
-    static let outlineIndexPath = array(
-        "Position of an outline entry as the indexes of its ancestors from the top, ending with its own index; [] is the root, which holds the top-level entries.",
-        items: integer("Index within the parent.", range: annotationIndexRange),
-        maxItems: maximumOutlineDepth)
-
-    static let destinationHelp =
-        "{pageIndex (counted from 0: 0 is the first page), point: {x, y}, zoom?}: a PDFDestination. zoom is a positive factor; omit it to leave it unspecified."
-    static let actionHelp = """
-        A PDFAction: {type: GoTo, destination} | {type: URL, URL} | {type: Named, name: \
-        \(Names.namedActions.map(\.name).joined(separator: "/"))} | {type: ResetForm, fields?, \
-        fieldsIncludedAreCleared?}. A RemoteGoTo action is listed when a file has one, but not \
-        written: PDFKit drops its file and page.
-        """
-
     static let listOutline = Tool(
         name: listOutlineName, title: "List a PDF's outline",
-        description: """
-            Walks the PDFOutline tree of one PDF depth first, down to \(maximumOutlineDepth) levels.
-
-            Returns \(defaultOutlineLimit) entries to a page, each with indexPath, label (cut at \
-            \(outlineLabelWidth) characters), isOpen, numberOfChildren, destination (pageIndex, \
-            point, zoom; null where unspecified) and action, and how many entries exist. With \
-            indexPath, only that entry is returned and its label and action URL are read whole, in \
-            a window of character_offset and max_characters.
-
-            \(zeroBasedNote)
-
-            Refuses a locked PDF unless the correct password is given.
-            """,
+        description: "Lists the outline entries of a PDF, depth first, with their destinations and actions.",
         inputSchema: object(
             properties: [
                 "path": string("PDF to read. \(pathHelp)"), "password": string(passwordHelp),
-                "limit": limit("entries", range: outlineLimitRange, default: defaultOutlineLimit, order: "depth first, in document order"),
-                "offset": offset("entries"),
+                "limit": limit("Entries", range: outlineLimitRange, default: defaultOutlineLimit),
+                "offset": offset("Entries"),
                 "indexPath": array(
-                    "Return only the entry at this position, whole: the indexes of its ancestors from the top, ending with its own index, as an entry's indexPath shows it. Not with limit or offset.",
+                    "Show only the entry at this position, whole.",
                     items: integer("Index within the parent.", range: annotationIndexRange),
                     maxItems: maximumOutlineDepth),
-                "character_offset": integer(
-                    "With indexPath: how many characters of the label and the action URL to skip.", range: offsetRange, default: 0),
+                "character_offset": integer("Characters of the label and action URL to skip.", range: offsetRange, default: 0),
                 "max_characters": integer(
-                    "With indexPath: the most characters of the label and of the action URL to return.", range: maxCharactersRange,
+                    "Characters of the label and of the action URL to return.", range: maxCharactersRange,
                     default: defaultMaxCharacters),
             ], required: ["path"]),
         annotations: readOnly, effect: .read, on: "PDF document")
 
     static let insertOutline = Tool(
         name: insertOutlineName, title: "Insert PDF outline entries",
-        description: """
-            Inserts PDFOutline entries, in the order given, and writes a new PDF. PDFKit \
-            writes outline edits only for a document built from its pages, so the new file is \
-            built that way: pages, their annotations and the document attributes carry over.
-
-            \(zeroBasedNote)
-
-            \(receiptText)
-            """,
+        description: "Writes a new PDF with outline entries inserted.",
         inputSchema: writing(
             [
                 "items": array(
-                    "Entries to insert, each {parent, index?, label, isOpen?, destination? | action?}. parent is the indexPath of the entry to insert under ([] for the top level); index is the position among its children (default: last).",
-                    items: free("One entry to insert."))
+                    "Entries to insert.",
+                    items: shape(
+                        [
+                            "parent": indexPath,
+                            "index": integer("Position among the parent's children; omitted, last.", range: annotationIndexRange),
+                            "label": string("Text of the entry."),
+                            "isOpen": boolean("Whether the entry shows its children."),
+                            "destination": destination,
+                            "action": action,
+                        ], required: ["parent", "label"]))
             ], required: ["items"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let updateOutline = Tool(
         name: updateOutlineName, title: "Update PDF outline entries",
-        description: """
-            Changes PDFOutline entries in place, in the order given, and writes a new PDF built \
-            from the pages of the source (PDFKit writes outline edits only that way). Only the \
-            properties given change.
-
-            \(zeroBasedNote)
-
-            \(receiptText)
-            """,
+        description: "Writes a new PDF with outline entries changed; only the properties given change.",
         inputSchema: writing(
             [
                 "items": array(
-                    "Changes, each {indexPath, label?, isOpen?, destination? | action?}.",
-                    items: free("One change."))
+                    "Changes to make.",
+                    items: shape(
+                        [
+                            "indexPath": indexPath,
+                            "label": string("New text of the entry."),
+                            "isOpen": boolean("Whether the entry shows its children."),
+                            "destination": destination,
+                            "action": action,
+                        ], required: ["indexPath"]))
             ], required: ["items"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let removeOutline = Tool(
         name: removeOutlineName, title: "Remove PDF outline entries",
-        description: """
-            Removes PDFOutline entries and their children, and writes a new PDF built from the \
-            pages of the source (PDFKit writes outline edits only that way). The source stays as it was.
-
-            \(receiptText)
-            """,
+        description: "Writes a new PDF with outline entries and their children removed.",
         inputSchema: writing(
             [
-                "indexPaths": array(
-                    "Entries to remove, as indexPaths of the current outline.", items: outlineIndexPath)
-            ], required: ["indexPaths"]),
+                "indexPaths": array("Entries to remove, by position in the current outline.", items: indexPath)
+            ], required: ["indexPaths"], removes: true),
         annotations: writes, effect: .create, on: "PDF document")
-
-    static let annotationTypeNames = Names.annotationTypes.map(\.name)
-
-    static let propertiesHelp = """
-        PDFAnnotation properties by their Apple names. All types: bounds, contents, userName, \
-        modificationDate (ISO 8601), color, border {style \
-        (\(Names.borderStyles.map(\.name).joined(separator: "/"))), lineWidth, dashPattern}, \
-        shouldDisplay, shouldPrint. Text: iconType (\(Names.iconTypes.map(\.name).joined(separator: "/"))), \
-        isOpen. Link: destination, URL, action. FreeText: font {name, size}, fontColor, alignment \
-        (\(Names.alignments.map(\.name).joined(separator: "/"))). Line: startPoint, endPoint, \
-        startLineStyle, endLineStyle (\(Names.lineStyles.map(\.name).joined(separator: "/"))). \
-        Square, Circle: interiorColor. Highlight, Underline, StrikeOut: quadrilateralPoints, \
-        markupType. Ink: paths (lists of points). Stamp: stampName. Popup: isOpen. Widget: \
-        widgetFieldType (\(Names.widgetFieldTypes.map(\.name).joined(separator: "/"))), \
-        widgetControlType (\(Names.widgetControlTypes.map(\.name).joined(separator: "/"))), \
-        fieldName, caption, backgroundColor, widgetStringValue, widgetDefaultStringValue, \
-        isMultiline, maximumLength, hasComb, isReadOnly, isListChoice, choices, values, \
-        buttonWidgetState (\(Names.cellStates.map(\.name).joined(separator: "/"))), \
-        allowsToggleToOff, radiosInUnison, font, fontColor, alignment, action. Colors are \
-        "#RRGGBB" or "#RRGGBBAA". Points in startPoint, endPoint, quadrilateralPoints (four per \
-        quadrilateral, in Z order) and paths are relative to the origin of bounds. action: \
-        \(actionHelp) destination: \(destinationHelp)
-        """
 
     static let listAnnotations = Tool(
         name: listAnnotationsName, title: "List a PDF's annotations",
-        description: """
-            Lists the PDFAnnotation objects of one PDF, form widgets included, by page and then \
-            by index on the page. A sticky note and its popup are separate entries.
-
-            Returns \(defaultAnnotationLimit) annotations to a page, each with pageIndex, index, \
-            type, bounds, contents (cut at \(annotationContentsWidth) characters), userName, \
-            modificationDate, color, border, shouldDisplay, shouldPrint, hasAppearanceStream, \
-            hasPopup, keys (the PDF dictionary keys it holds), and the properties of its type \
-            (names as in pdf_add_annotation). With keys, keyValues holds the dictionary value of \
-            each key named. With pageIndex and index together, contents, userName, URL and a widget's \
-            fieldName, caption, widgetStringValue and widgetDefaultStringValue are read through a \
-            window of character_offset and max_characters instead of being cut. firstPageIndex and \
-            lastPageIndex list only the annotations of those pages.
-
-            \(zeroBasedNote)
-
-            Refuses a locked PDF unless the correct password is given.
-            """,
+        description: "Lists the annotations of a PDF, form widgets included, by page and position on the page.",
         inputSchema: object(
             properties: [
                 "path": string("PDF to read. \(pathHelp)"), "password": string(passwordHelp),
-                "pageIndex": pageIndex("Only the annotations of this page."),
-                "firstPageIndex": pageIndex("First page to list. Default 0. Not with pageIndex."),
-                "lastPageIndex": pageIndex("Last page to list, included. Default: the last page. Not with pageIndex."),
-                "index": integer("With pageIndex: only the annotation at this position on the page.", range: annotationIndexRange),
+                "pageIndex": pageIndex("Only the annotations of this page"),
+                "firstPageIndex": pageIndex("First page to list"),
+                "lastPageIndex": pageIndex("Last page to list, included"),
+                "index": integer("Only the annotation at this position on the page.", range: annotationIndexRange),
                 "type": choice("Only annotations of this type.", values: annotationTypeNames),
                 "keys": array(
-                    "PDF dictionary keys (such as /A or /QuadPoints) whose values to include. A value larger than \(keyValuesWidth) characters is left out of a listing and read with pageIndex and index.",
+                    "PDF dictionary keys whose values to include.",
                     items: string("A key starting with a slash."), maxItems: maximumKeys),
-                "limit": limit("annotations", range: annotationLimitRange, default: defaultAnnotationLimit, order: "by page, then by index on the page"),
-                "offset": offset("annotations"),
-                "character_offset": integer("With pageIndex and index: characters of contents to skip.", range: offsetRange, default: 0),
-                "max_characters": integer("With pageIndex and index: the most characters of contents to return.", range: maxCharactersRange, default: defaultMaxCharacters),
+                "limit": limit("Annotations", range: annotationLimitRange, default: defaultAnnotationLimit),
+                "offset": offset("Annotations"),
+                "character_offset": integer("Characters of contents to skip.", range: offsetRange, default: 0),
+                "max_characters": integer("Characters of contents to return.", range: maxCharactersRange, default: defaultMaxCharacters),
             ], required: ["path"]),
         annotations: readOnly, effect: .read, on: "PDF document")
 
     static let addAnnotation = Tool(
         name: addAnnotationName, title: "Add annotations to a PDF",
-        description: """
-            Adds PDFAnnotation objects, in the order given, with PDFAnnotation(bounds:forType:withProperties:) \
-            and writes a new PDF. All thirteen subtypes PDFKit supports can be added: \
-            \(annotationTypeNames.joined(separator: ", ")). A Widget of the Signature field type only draws an empty field: \
-            it signs nothing, and no tool of this server makes a cryptographic signature.
-
-            \(authorNote)
-
-            \(receiptText) It lists each added annotation's pageIndex, index and type.
-
-            \(zeroBasedNote)
-            """,
+        description: "Writes a new PDF with annotations added to its pages.",
         inputSchema: writing(
             [
                 "annotations": array(
-                    "Annotations to add, each {pageIndex (counted from 0: 0 is the first page), type, bounds, properties?, keyValues?}. bounds is \(rectHelp) keyValues is {key: value} for PDF dictionary keys with no property, such as /QuadPoints.",
-                    items: free("One annotation. properties: \(propertiesHelp)"))
+                    "Annotations to add.",
+                    items: shape(
+                        [
+                            "pageIndex": pageIndex("Page to add it to"),
+                            "type": choice("Annotation subtype.", values: annotationTypeNames),
+                            "bounds": rect,
+                            "properties": free("Property name to value, by the annotation's Apple names."),
+                            "keyValues": free("PDF dictionary key to value, for keys with no property."),
+                        ], required: ["pageIndex", "type", "bounds"]))
             ], required: ["annotations"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let updateAnnotation = Tool(
         name: updateAnnotationName, title: "Update annotations of a PDF",
-        description: """
-            Changes PDFAnnotation objects in place, in the order given, and writes a new PDF. \
-            Only the properties given change; null clears an optional one. Setting a widget's \
-            widgetStringValue fills in the form field. PDFKit writes an appearance stream for every \
-            annotation it saves, so a visual property such as color may show no change in a PDF that \
-            was saved before.
-
-            \(receiptText)
-
-            \(zeroBasedNote)
-            """,
+        description: "Writes a new PDF with annotations changed; only the properties given change.",
         inputSchema: writing(
             [
                 "updates": array(
-                    "Changes, each {pageIndex (counted from 0: 0 is the first page), index, properties?, keyValues?, removeKeys?} with index as pdf_list_annotations shows it. keyValues is {key: value}; removeKeys lists PDF dictionary keys to remove.",
-                    items: free("One change. properties: \(propertiesHelp)"))
+                    "Changes to make.",
+                    items: shape(
+                        [
+                            "pageIndex": pageIndex("Page of the annotation"),
+                            "index": integer("Position of the annotation on the page.", range: annotationIndexRange),
+                            "properties": free("Property name to new value; null clears an optional one."),
+                            "keyValues": free("PDF dictionary key to value."),
+                            "removeKeys": array("PDF dictionary keys to remove.", items: string("A key starting with a slash."), maxItems: maximumKeys),
+                        ], required: ["pageIndex", "index"]))
             ], required: ["updates"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let removeAnnotation = Tool(
         name: removeAnnotationName, title: "Remove annotations from a PDF",
-        description: """
-            Removes PDFAnnotation objects from their pages and writes a new PDF. A sticky note \
-            and its popup are two annotations: remove both.
-
-            \(receiptText)
-
-            \(zeroBasedNote)
-            """,
+        description: "Writes a new PDF with annotations removed from their pages.",
         inputSchema: writing(
             [
                 "annotations": array(
-                    "Annotations to remove, each {pageIndex (counted from 0: 0 is the first page), index} as pdf_list_annotations shows them, all read before any is removed.",
-                    items: free("One annotation to remove."))
-            ], required: ["annotations"]),
+                    "Annotations to remove, all located before any is removed.",
+                    items: shape(
+                        [
+                            "pageIndex": pageIndex("Page of the annotation"),
+                            "index": integer("Position of the annotation on the page.", range: annotationIndexRange),
+                        ], required: ["pageIndex", "index"]))
+            ], required: ["annotations"], removes: true),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let insertPages = Tool(
         name: insertPagesName, title: "Insert pages into a PDF",
-        description: """
-            Inserts copies of pages of other PDFs, or blank PDFPage objects, into the PDF at \
-            path, and writes a new PDF. The sources are never changed.
-
-            \(receiptText)
-
-            \(zeroBasedNote)
-            """,
+        description: "Writes a new PDF with copies of pages of other PDFs, or blank pages, inserted.",
         inputSchema: writing(
             [
-                "at": integer("Position in the PDF where the pages go, counted from 0 as PDFKit does: 0 puts them first, 2 after the second page. Default: after the last page.", range: pageIndexRange),
+                "at": integer("Position where the pages go, counted from 0; omitted, after the last page.", range: pageIndexRange),
                 "insertions": array(
-                    "Inserted in order: {path, password?, pageIndexes? (counted from 0: 0 is the first page)} copies those pages of another PDF (all of its pages when pageIndexes is omitted); {blank: true, width?, height?} inserts an empty page of that size in points.",
-                    items: free("One insertion.")),
+                    "Insertions in order: pages of another PDF, or a blank page.",
+                    items: shape(
+                        [
+                            "path": string("Other PDF to copy pages from."),
+                            "password": string("Password of the other PDF."),
+                            "pageIndexes": array("Pages to copy, counted from 0; omitted, all.", items: integer("A page, counted from 0.", range: pageIndexRange), maxItems: maximumPageIndexes),
+                            "blank": boolean("Insert an empty page."),
+                            "width": number("Width of the blank page in points."),
+                            "height": number("Height of the blank page in points."),
+                        ])),
             ], required: ["insertions"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let insertImages = Tool(
         name: insertImagesName, title: "Insert images into a PDF as pages",
-        description: """
-            Makes a PDFPage from each image with PDFPage(image:options:) and inserts it, and \
-            writes a new PDF. Without path it starts a new PDF made of the images alone.
-
-            \(receiptText)
-
-            \(zeroBasedNote)
-            """,
+        description: "Writes a new PDF with images inserted as pages, or a new PDF made of the images alone.",
         inputSchema: object(
             properties: [
-                "path": string("PDF to add the pages to; it is never changed. Omit to start a new PDF. \(pathHelp)"),
+                "path": string("PDF to add the pages to; omitted, a new PDF is made. \(pathHelp)"),
                 "password": string(passwordHelp), "outputURL": string(outputHelp),
-                "at": integer("Position where the pages go, counted from 0 as PDFKit does: 0 puts them first, 2 after the second page. Default: after the last page.", range: pageIndexRange),
+                "at": integer("Position where the pages go, counted from 0; omitted, after the last page.", range: pageIndexRange),
                 "images": array(
-                    "Images in page order, each {path, mediaBox?, rotation?, upscaleIfSmaller?, compressionQuality?}: path is a readable image file, mediaBox is \(rectHelp) rotation is 0, 90, 180 or 270, compressionQuality is from 0 to 1.",
-                    items: free("One image.")),
+                    "Images in page order.",
+                    items: shape(
+                        [
+                            "path": string("Image file to make a page from."),
+                            "mediaBox": rect,
+                            "rotation": .object(["type": "integer", "description": "Clockwise rotation in degrees.", "enum": [0, 90, 180, 270]]),
+                            "upscaleIfSmaller": boolean("Enlarge an image smaller than the media box."),
+                            "compressionQuality": .object(["type": "number", "description": "JPEG quality.", "minimum": .double(0), "maximum": .double(1)]),
+                        ], required: ["path"])),
             ], required: ["outputURL", "images"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let removePages = Tool(
         name: removePagesName, title: "Remove pages from a PDF",
-        description: """
-            Removes pages with PDFDocument.removePage(at:) and writes a new PDF.
-
-            \(receiptText)
-
-            Refuses to remove every page.
-
-            \(zeroBasedNote)
-            """,
+        description: "Writes a new PDF with pages removed.",
         inputSchema: writing(
             [
                 "pageIndexes": array(
-                    "Pages to remove, by pageIndex in the source, counted from 0: 0 is the first page.", items: integer("A pageIndex, counted from 0: 0 is the first page, 2 the third.", range: pageIndexRange),
+                    "Pages to remove, counted from 0 in the source.",
+                    items: integer("A page, counted from 0.", range: pageIndexRange),
                     maxItems: maximumPageIndexes)
-            ], required: ["pageIndexes"]),
+            ], required: ["pageIndexes"], removes: true),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let exchangePages = Tool(
         name: exchangePagesName, title: "Exchange pages of a PDF",
-        description: """
-            Swaps pairs of pages with PDFDocument.exchangePage(at:withPageAt:), in the order \
-            given, and writes a new PDF.
-
-            \(receiptText)
-
-            \(zeroBasedNote)
-            """,
+        description: "Writes a new PDF with pairs of pages swapped.",
         inputSchema: writing(
             [
                 "exchanges": array(
-                    "Pairs {pageIndexA, pageIndexB}, each counted from 0 (0 is the first page) and applied to the result of the one before.",
-                    items: free("One pair."))
+                    "Pairs of pages; each applies to the result of the one before.",
+                    items: shape(
+                        [
+                            "pageIndexA": pageIndex("First page of the pair"),
+                            "pageIndexB": pageIndex("Second page of the pair"),
+                        ], required: ["pageIndexA", "pageIndexB"]))
             ], required: ["exchanges"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let updatePage = Tool(
         name: updatePageName, title: "Update pages of a PDF",
-        description: """
-            Sets PDFPage.rotation (turning the page clockwise by 0, 90, 180 or 270 degrees, so \
-            this is how a page is rotated) and the bounds of a display box (setBounds(_:for:)) and writes \
-            a new PDF.
-
-            \(receiptText)
-
-            \(zeroBasedNote)
-            """,
+        description: "Writes a new PDF with pages rotated or the bounds of a display box changed.",
         inputSchema: writing(
             [
                 "updates": array(
-                    "Changes, each {pageIndex (counted from 0: 0 is the first page), rotation?, box?, bounds?}: rotation is 0, 90, 180 or 270 clockwise; box is one of \(Names.displayBoxes.map(\.name).joined(separator: ", ")) and goes with bounds, \(rectHelp)",
-                    items: free("One change."))
+                    "Changes to make.",
+                    items: shape(
+                        [
+                            "pageIndex": pageIndex("Page to change"),
+                            "rotation": .object(["type": "integer", "description": "Clockwise rotation in degrees.", "enum": [0, 90, 180, 270]]),
+                            "box": choice("Display box to set; goes with bounds.", values: Names.displayBoxes.map(\.name)),
+                            "bounds": rect,
+                        ], required: ["pageIndex"]))
             ], required: ["updates"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let setDocumentAttributes = Tool(
         name: setDocumentAttributesName, title: "Set a PDF's document attributes",
-        description: """
-            Sets PDFDocument.documentAttributes and writes a new PDF. Attributes not named are \
-            kept; null removes one.
-
-            \(receiptText)
-            """,
+        description: "Writes a new PDF with document attributes set: title, author, subject, keywords, dates.",
         inputSchema: writing(
             [
-                "attributes": free(
-                    "Any of title, author, subject, creator, producer, keywords (a list of text), creationDate and modificationDate (ISO 8601). null clears one.")
+                "attributes": free("Attribute name to value; null removes one, and attributes not named are kept.")
             ], required: ["attributes"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let write = Tool(
         name: writeName, title: "Write a PDF with options",
-        description: """
-            Writes a copy of the PDF with PDFDocument.write(to:withOptions:). The options encrypt it \
-            (an owner password is required, with an optional user password to open it and the \
-            permissions the document grants) or burn annotations into the page content. With no \
-            option it writes a plain copy; writing an encrypted source keeps its encryption.
-
-            \(receiptText)
-            """,
+        description: "Writes a copy of a PDF, encrypting it or burning its annotations into the page content.",
         inputSchema: writing(
             [
-                "ownerPassword": string("Owner password: encrypts the file. Required with userPassword or accessPermissions."),
+                "ownerPassword": string("Owner password; encrypts the file."),
                 "userPassword": string("Password needed to open the file."),
                 "accessPermissions": array(
-                    "PDFAccessPermissions the file grants; [] grants none. Omitted: everything.",
-                    items: choice("A permission.", values: Names.accessPermissions.map(\.name)),
+                    "Access rights the file grants; empty grants none, omitted grants all.",
+                    items: choice("An access right.", values: Names.accessPermissions.map(\.name)),
                     maxItems: Names.accessPermissions.count),
-                "burnInAnnotations": boolean("Render annotations into the page content and drop them as annotations. Irreversible in the written file."),
+                "burnInAnnotations": boolean("Draw annotations into the page content and drop them as annotations."),
             ]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let renderPages = Tool(
         name: renderPagesName, title: "Render PDF pages to PNG files",
-        description: """
-            Draws pages with PDFPage.draw(with:to:) onto a white bitmap, scaled from 72 dots per \
-            inch, and writes each as a PNG file in outputFolder, which is created when it does \
-            not exist. Existing files are never replaced: a taken name gets a number.
-
-            Returns the path, pixel size and pageIndex of each file written, and how many pages \
-            were asked for. A call stops after the page in progress once it has run \(Int(renderTimeout.components.seconds)) seconds.
-
-            \(zeroBasedNote)
-            """,
+        description: "Renders pages of a PDF to PNG image files in a folder inside Downloads.",
         inputSchema: object(
             properties: [
-                "path": string("PDF to render; it is never changed. \(pathHelp)"),
+                "path": string("PDF to render. \(pathHelp)"),
                 "password": string(passwordHelp),
-                "outputFolder": string("Folder for the PNG files, inside ~/Downloads, such as ~/Downloads/invoice-pages. It is created when it does not exist."),
+                "outputFolder": string("Folder for the PNG files, inside ~/Downloads; created when missing."),
                 "pageIndexes": array(
-                    "Pages to render by pageIndex, counted from 0 (0 is the first page), in order. Default: all pages, the first \(maximumRenderedPages) when there are more.",
-                    items: integer("A pageIndex, counted from 0: 0 is the first page, 2 the third.", range: pageIndexRange), maxItems: maximumRenderedPages),
-                "box": choice("Display box to draw. Default cropBox.", values: Names.displayBoxes.map(\.name)),
+                    "Pages to render, counted from 0, in order; omitted, all pages.",
+                    items: integer("A page, counted from 0.", range: pageIndexRange), maxItems: maximumRenderedPages),
+                "box": choice("Display box to draw.", values: Names.displayBoxes.map(\.name), default: "cropBox"),
                 "scale": [
                     "type": "number",
-                    "description": .string(
-                        "Pixels per point, from \(scaleRange.lowerBound) to \(scaleRange.upperBound); outside that it is moved to the nearest end. \(defaultScale) is \(defaultDotsPerInch) dots per inch. A page that would exceed \(maximumPixelsPerSide) pixels on a side is refused."),
+                    "description": "Pixels per point.",
                     "minimum": .double(scaleRange.lowerBound), "maximum": .double(scaleRange.upperBound),
                     "default": .double(defaultScale),
                 ],
-                "displaysAnnotations": boolean("Draw annotations. Default true."),
-                "namePrefix": string("Start of each file name. Default: the PDF's name."),
+                "displaysAnnotations": boolean("Draw annotations.", default: true),
+                "namePrefix": string("Start of each file name; omitted, the PDF's name."),
             ], required: ["path", "outputFolder"]),
         annotations: writes, effect: .create, on: "PDF document")
 
     static let redactPages = Tool(
         name: redactPagesName, title: "Redact PDF pages",
-        description: """
-            Paints opaque black rectangles on pages and then replaces each listed page, whole, \
-            with an image of it, and writes a new PDF. PDFKit's own redaction markup cannot be \
-            applied, and painting a box alone leaves the text underneath, so this is the \
-            server's own rasterisation: every listed page loses all its text, annotations, form \
-            fields and images, not only what is under the boxes.
-
-            The file is built from the pages, so nothing else of the source goes with it: no \
-            metadata stream, form tree, named destination or earlier revision. Every word read \
-            under a rectangle is also replaced by \(Engine.redactionMark) wherever it occurs in \
-            an outline label or a document attribute (title, subject, keywords...); a word of \
-            fewer than \(Engine.shortestWordMatchedInside) characters only where it stands alone. \
-            Other pages keep everything, the same words included. A PDF with a password is \
-            refused: make an unprotected copy with pdf_remove_password first, and encrypt the \
-            result with pdf_write. \(zeroBasedNote)
-
-            \(receiptText) It lists redactedPageIndexes, the scrubbedAttributes and the \
-            number of scrubbedOutlineEntries.
-            """,
+        description: "Writes a new PDF with black boxes painted on pages, each listed page replaced by an image of itself.",
         inputSchema: writing(
             [
                 "redactions": array(
-                    "Pages to redact, each {pageIndex, rects} with pageIndex counted from 0 (0 is the first page) and rects a list of \(rectHelp)",
-                    items: free("One page.")),
+                    "Pages to redact, each with the rectangles to black out.",
+                    items: shape(
+                        [
+                            "pageIndex": pageIndex("Page to redact"),
+                            "rects": array("Rectangles to black out.", items: rect),
+                        ], required: ["pageIndex", "rects"])),
                 "scale": [
                     "type": "number",
-                    "description": .string(
-                        "Resolution of the replacement image in pixels per point, from \(scaleRange.lowerBound) to \(scaleRange.upperBound); outside that it is moved to the nearest end. \(defaultScale) is \(defaultDotsPerInch) dots per inch."),
+                    "description": "Resolution of the replacement image in pixels per point.",
                     "minimum": .double(scaleRange.lowerBound), "maximum": .double(scaleRange.upperBound),
                     "default": .double(defaultScale),
                 ],
@@ -777,19 +596,12 @@ public enum ToolCatalog {
 
     static let removePassword = Tool(
         name: removePasswordName, title: "Remove a PDF's password",
-        description: """
-            Opens a PDF with its password and writes an unencrypted copy built from its pages. \
-            PDFKit keeps the encryption of a document it unlocked when it writes it, so the copy \
-            is built page by page: pages, annotations, outline and document attributes carry over.
-
-            \(receiptText)
-
-            Refuses a wrong password.
-            """,
+        description: "Writes an unencrypted copy of a password-protected PDF.",
         inputSchema: object(
             properties: [
-                "path": string("Locked PDF; it is never changed. \(pathHelp)"),
+                "path": string("Locked PDF. \(pathHelp)"),
                 "password": string("The document's password."), "outputURL": string(outputHelp),
-            ], required: ["path", "password", "outputURL"]),
+                "expected_name": expectedName,
+            ], required: ["path", "password", "outputURL", "expected_name"]),
         annotations: writes, effect: .create, on: "PDF document")
 }

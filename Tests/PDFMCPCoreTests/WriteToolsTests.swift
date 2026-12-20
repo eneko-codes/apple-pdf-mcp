@@ -435,3 +435,32 @@ struct WriteToolsTests {
         #expect(partial.contains("Pass pageIndexes starting at 1 for the rest (pages are numbered from 0)."))
     }
 }
+
+@Suite("Removing tools name their PDF")
+struct RemovingToolsNameTheirPDFTests {
+
+    @Test("A name that does not match changes nothing and gives both names, and the name is required")
+    func mismatch() async throws {
+        let workspace = try Workspace()
+        let source = workspace.makeTextPDF("invented-report.pdf", pages: [["a"], ["b"], ["c"]])
+        let output = workspace.path("out.pdf")
+        let base: [String: Value] = ["path": .string(source), "outputURL": .string(output), "expected_name": "other.pdf"]
+        let calls: [(String, [String: Value])] = [
+            (ToolCatalog.removePagesName, ["pageIndexes": [0]]),
+            (ToolCatalog.removeOutlineName, ["indexPaths": [[0]]]),
+            (ToolCatalog.removeAnnotationName, ["annotations": [["pageIndex": 0, "index": 0]]]),
+            (ToolCatalog.removePasswordName, ["password": "x"]),
+        ]
+        for (tool, extra) in calls {
+            let wrong = await workspace.call(tool, base.merging(extra) { _, new in new })
+            #expect(wrong.isError && wrong.text.contains("other.pdf") && wrong.text.contains("invented-report.pdf"), "\(tool): \(wrong.text)")
+            #expect(!FileManager.default.fileExists(atPath: output), "\(tool)")
+        }
+        var withoutName = base
+        withoutName["expected_name"] = nil
+        withoutName["pageIndexes"] = [0]
+        let missing = await workspace.tools.handle(ToolCall(name: ToolCatalog.removePagesName, arguments: withoutName))
+        #expect(missing.isError && missing.text.contains("expected_name"))
+        #expect(!FileManager.default.fileExists(atPath: output))
+    }
+}

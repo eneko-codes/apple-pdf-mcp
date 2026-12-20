@@ -33,95 +33,95 @@
   "tools": [
     {
       "name": "pdf_status",
-      "description": "Reports the folders this server reads, the one it creates files in, and the program's path. Opens no folder."
+      "description": "Shows the folders this server reads, the one it creates files in, and the program's path."
     },
     {
       "name": "pdf_get_document",
-      "description": "Reads a PDF's PDFDocument properties: version, encryption, lock state, permissions, page count and document attributes; one attribute can be read whole through a window. A locked PDF is reported as locked."
+      "description": "Reads the properties of a PDF: version, encryption, access rights, page count and document attributes."
     },
     {
       "name": "pdf_list_pages",
-      "description": "Lists the pages of a PDF with label, rotation, character count, annotation count and the five boxes; limit and offset page through them, and one page can be read with its label whole. Pages are numbered from 0."
+      "description": "Lists the pages of a PDF with their label, rotation, character count, annotation count and page boxes."
     },
     {
       "name": "pdf_get_text",
-      "description": "Reads the text of a page range in a window, or selects text on one page by rectangle, character range, point and granularity, or two points, with line bounds. Says when the pages have no text layer."
+      "description": "Reads the text of a range of pages of a PDF, or selects text on one page by rectangle, character range or point."
     },
     {
       "name": "pdf_find_string",
-      "description": "Searches a PDF with PDFDocument.findString and PDFKit's compare options, optionally within a range of pages; returns page, range, bounds, line bounds and outline label of each hit and where its outline entry is. Pages are numbered from 0."
+      "description": "Searches a PDF for a text and lists each hit with its page, position and outline entry."
     },
     {
       "name": "pdf_list_outline",
-      "description": "Lists the PDFOutline tree depth first with index path, label, destination and action; limit and offset page through it, and one entry can be read whole through a window. Pages are numbered from 0."
+      "description": "Lists the outline entries of a PDF, depth first, with their destinations and actions."
     },
     {
       "name": "pdf_insert_outline",
-      "description": "Inserts outline entries with a label and a destination or action, and writes a new PDF."
+      "description": "Writes a new PDF with outline entries inserted."
     },
     {
       "name": "pdf_update_outline",
-      "description": "Changes the label, open state, destination or action of outline entries, and writes a new PDF."
+      "description": "Writes a new PDF with outline entries changed; only the properties given change."
     },
     {
       "name": "pdf_remove_outline",
-      "description": "Removes outline entries with their children, and writes a new PDF."
+      "description": "Writes a new PDF with outline entries and their children removed."
     },
     {
       "name": "pdf_list_annotations",
-      "description": "Lists every PDFAnnotation, form widgets included, with all the properties of its type, optionally within a range of pages; limit and offset page through them. Pages are numbered from 0."
+      "description": "Lists the annotations of a PDF, form widgets included, by page and position on the page."
     },
     {
       "name": "pdf_add_annotation",
-      "description": "Adds annotations of any of the thirteen PDFKit subtypes (Text, Link, FreeText, Line, Square, Circle, Highlight, Underline, StrikeOut, Ink, Stamp, Popup, Widget) and writes a new PDF."
+      "description": "Writes a new PDF with annotations added to its pages."
     },
     {
       "name": "pdf_update_annotation",
-      "description": "Changes annotation properties, raw PDF keys and widget values (form filling), and writes a new PDF."
+      "description": "Writes a new PDF with annotations changed; only the properties given change."
     },
     {
       "name": "pdf_remove_annotation",
-      "description": "Removes annotations by page index and index, and writes a new PDF."
+      "description": "Writes a new PDF with annotations removed from their pages."
     },
     {
       "name": "pdf_insert_pages",
-      "description": "Inserts copies of pages of other PDFs, or blank pages, at a position, and writes a new PDF."
+      "description": "Writes a new PDF with copies of pages of other PDFs, or blank pages, inserted."
     },
     {
       "name": "pdf_insert_images",
-      "description": "Makes pages from images and inserts them into a PDF, or starts a new PDF made of them, and writes it."
+      "description": "Writes a new PDF with images inserted as pages, or a new PDF made of the images alone."
     },
     {
       "name": "pdf_remove_pages",
-      "description": "Removes pages by index and writes a new PDF."
+      "description": "Writes a new PDF with pages removed."
     },
     {
       "name": "pdf_exchange_pages",
-      "description": "Swaps pairs of pages and writes a new PDF."
+      "description": "Writes a new PDF with pairs of pages swapped."
     },
     {
       "name": "pdf_update_page",
-      "description": "Sets page rotation and the bounds of a display box, and writes a new PDF."
+      "description": "Writes a new PDF with pages rotated or the bounds of a display box changed."
     },
     {
       "name": "pdf_set_document_attributes",
-      "description": "Sets or clears title, author, subject, creator, producer, keywords and dates, and writes a new PDF."
+      "description": "Writes a new PDF with document attributes set: title, author, subject, keywords, dates."
     },
     {
       "name": "pdf_write",
-      "description": "Writes a copy with PDFDocument's write options: owner and user passwords, access permissions, burning annotations in."
+      "description": "Writes a copy of a PDF, encrypting it or burning its annotations into the page content."
     },
     {
       "name": "pdf_render_pages",
-      "description": "Draws pages to PNG files in a folder inside ~/Downloads and returns their paths; stops at the time limit and says which page to continue from. Never replaces a file."
+      "description": "Renders pages of a PDF to PNG image files in a folder inside Downloads."
     },
     {
       "name": "pdf_redact_pages",
-      "description": "Paints rectangles on pages and replaces each listed page, whole, with an image, so the page keeps no text, annotations, form fields or images; the file is built from the pages and the words read under the rectangles are replaced in outline labels and document attributes. Writes a new PDF. This server's own code."
+      "description": "Writes a new PDF with black boxes painted on pages, each listed page replaced by an image of itself."
     },
     {
       "name": "pdf_remove_password",
-      "description": "Opens a PDF with its password and writes an unencrypted copy built from its pages. This server's own code."
+      "description": "Writes an unencrypted copy of a password-protected PDF."
     }
   ],
   "compatibility": {
