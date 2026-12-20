@@ -3,7 +3,7 @@ import Foundation
 public enum PDFMCPServer {
 
     public static let name = "apple-pdf-mcp"
-    public static let version = "1.0.0"
+    public static let version = "2.0.0"
 
     public static func run(resolver: any PathResolver = SystemPathResolver()) async {
         Diagnostics.started(version: version)
