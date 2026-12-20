@@ -8,7 +8,7 @@ Not affiliated with or endorsed by Apple Inc.
 
 ## Tools
 
-Reading, creating and removing are separate tools. Every tool that changes a PDF writes a new file in `~/Downloads`, reads it back before it is placed there, and never overwrites a file, even one that appears at that path while the call runs. Pages are numbered from 0, as PDFKit numbers them, in every argument, result and message.
+Reading, creating and removing are separate tools. Every tool that changes a PDF writes a new file in `~/Downloads`, reads it back before it is placed there, and never overwrites a file, even one that appears at that path while the call runs. Pages are numbered from 0, as PDFKit numbers them, in every argument, result and message. The four tools that remove something from a copy (`pdf_remove_pages`, `pdf_remove_outline`, `pdf_remove_annotation`, `pdf_remove_password`) take `expected_name`, the file name of the PDF at `path`, and change nothing when it differs.
 
 | Tool | Effect | PDFKit | What it does |
 |---|---|---|---|

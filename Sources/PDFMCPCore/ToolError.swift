@@ -15,6 +15,7 @@ public enum ToolError: Error, Equatable {
     case unknownArguments([String], allowed: [String], in: String? = nil)
     case timedOut(seconds: Int, writes: Bool)
     case pageOutOfDocument(argument: String, page: Int, pageCount: Int)
+    case nameMismatch(expected: String, present: String)
 
     public var message: String {
         switch self {
@@ -89,6 +90,12 @@ public enum ToolError: Error, Equatable {
 
                 Ask for less: a smaller page range, fewer items in one call, or a PDF with \
                 fewer pages. pdf_status says whether the server still answers at all.
+                """
+
+        case .nameMismatch(let expected, let present):
+            return """
+                expected_name is '\(ToolStandard.echo(expected))' but the file at path is named \
+                '\(ToolStandard.echo(present))'. Nothing was changed: check path, or pass the name the file has.
                 """
 
         case .pageOutOfDocument(let argument, let page, let pageCount):

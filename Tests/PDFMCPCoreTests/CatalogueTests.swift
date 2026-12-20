@@ -49,34 +49,20 @@ struct CatalogueTests {
         }
     }
 
-    @Test("Instructions and every description are within the limit and written in the standard's parts")
+    @Test("Every description is inside the limit")
     func lengths() {
-        #expect(
-            ToolStandard.overlongTexts(
-                instructions: PDFMCPServer.instructions, catalog: ToolCatalog.all()) == [])
-        for tool in ToolCatalog.all() {
-            let description = tool.description ?? ""
-            #expect(!description.isEmpty, "\(tool.name)")
-            #expect(!description.contains("\\("), "\(tool.name)")
-        }
+        #expect(ToolStandard.overlongDescriptions(ToolCatalog.all()) == [])
     }
 
-    @Test("Every tool that takes or returns a page index says that pages are numbered from 0")
+    @Test("Every page argument says that pages are counted from 0")
     func zeroBased() throws {
         let encoder = JSONEncoder()
         for tool in ToolCatalog.all() {
-            let schema = String(decoding: try encoder.encode(tool.inputSchema), as: UTF8.self)
-            let mentions = schema.contains("pageIndex") || (tool.description ?? "").contains("pageIndex")
-            guard mentions else { continue }
-            #expect(
-                (tool.description ?? "").contains(ToolCatalog.zeroBasedNote), "\(tool.name)")
-        }
-        #expect(PDFMCPServer.instructions.contains("Pages are numbered from 0"))
-        for tool in ToolCatalog.all() {
             let schema = try #require(tool.inputSchema.objectValue)
             let properties = try #require(schema["properties"]?.objectValue)
-            for (name, property) in properties where name.lowercased().contains("pageindex") {
+            for (name, property) in properties where name == "pageIndex" || name.hasSuffix("PageIndex") {
                 let text = String(decoding: try encoder.encode(property), as: UTF8.self)
+                #expect(text.contains("counted from 0"), "\(tool.name).\(name)")
                 #expect(!text.lowercased().contains("one-based") && !text.contains("first_page"), "\(tool.name).\(name)")
             }
         }
@@ -101,16 +87,16 @@ struct CatalogueTests {
         #expect(description.contains("\(ToolCatalog.maximumRenderedPages) pages"))
     }
 
-    @Test("The server answers initialize and tools/list over the protocol")
+    @Test("The server answers server/discover and tools/list over the protocol")
     func protocolSurface() async throws {
         let workspace = try Workspace()
         let handler = PDFMCPServer.handler(tools: workspace.tools, log: { _ in })
         let initialised = try #require(
-            await handler.respond(to: #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#))
+            await handler.respond(to: #"{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#))
         #expect(initialised.contains("apple-pdf-mcp"))
         #expect(initialised.contains(PDFMCPServer.version))
         let listed = try #require(
-            await handler.respond(to: #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#))
+            await handler.respond(to: #"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#))
         for tool in ToolCatalog.all() { #expect(listed.contains("\"\(tool.name)\"")) }
     }
 

@@ -353,7 +353,7 @@ public struct PDFTools: ToolHandler {
             rowsKey: "hits", total: hits.count, offset: offset, limit: limit, things: "hits",
             notices: arguments.notices
                 + [Engine.rangeNotice(range, in: document, verb: "was searched")].compactMap { $0 },
-            emptyNote: "No hit does not prove the text is absent: text inside images is not searched."
+            emptyNote: "No hit does not prove the text is absent: only the text layer is searched, so a scanned page matches nothing. Render it with pdf_render_pages and read the image with a tool that recognises text."
         ) { start, count, clipper in
             hits.dropFirst(start).prefix(count).map { Engine.hitRow(document, $0, clipper: &clipper) }
         }

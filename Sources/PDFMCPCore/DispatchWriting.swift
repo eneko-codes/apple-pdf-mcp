@@ -10,6 +10,14 @@ extension PDFTools {
         let password: String?
     }
 
+    func requireName(_ arguments: Arguments, of source: ScopedPath) throws {
+        let expected = try arguments.requiredString("expected_name")
+        let present = URL(fileURLWithPath: source.path).lastPathComponent
+        guard expected.trimmingCharacters(in: .whitespaces)
+            .compare(present.trimmingCharacters(in: .whitespaces), options: .caseInsensitive) == .orderedSame
+        else { throw ToolError.nameMismatch(expected: expected, present: present) }
+    }
+
     func target(_ arguments: Arguments, other: [ScopedPath] = []) throws -> Target {
         let source = try scope.resolve(try arguments.requiredString("path"))
         let password = try arguments.password()
@@ -139,6 +147,7 @@ extension PDFTools {
 
     func removeOutline(_ arguments: Arguments) throws -> String {
         let target = try target(arguments)
+        try requireName(arguments, of: target.source)
         let paths = try arguments.requiredArray("indexPaths")
         let document = try rebuiltForOutline(target)
         guard let root = document.outlineRoot else {
@@ -260,6 +269,7 @@ extension PDFTools {
 
     func removeAnnotation(_ arguments: Arguments) throws -> String {
         let target = try target(arguments)
+        try requireName(arguments, of: target.source)
         let items = try arguments.requiredObjects("annotations")
         let document = try Engine.openUnlocked(target.source, password: target.password)
         var found: [(page: PDFPage, annotation: PDFAnnotation, pageIndex: Int, index: Int)] = []
@@ -369,6 +379,7 @@ extension PDFTools {
 
     func removePages(_ arguments: Arguments) throws -> String {
         let target = try target(arguments)
+        try requireName(arguments, of: target.source)
         guard let indexes = try arguments.wholeNumbers("pageIndexes", in: ToolCatalog.pageIndexRange, maximum: ToolCatalog.maximumPageIndexes),
             !indexes.isEmpty
         else { throw ToolError.missingArgument("pageIndexes") }
@@ -551,6 +562,7 @@ extension PDFTools {
 
     func removePassword(_ arguments: Arguments) throws -> String {
         let source = try scope.resolve(try arguments.requiredString("path"))
+        try requireName(arguments, of: source)
         guard let password = try arguments.password() else {
             throw ToolError.missingArgument("password")
         }
