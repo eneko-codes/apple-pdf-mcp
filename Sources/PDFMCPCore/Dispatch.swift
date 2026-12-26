@@ -25,11 +25,13 @@ public struct PDFTools: ToolHandler {
         let objects = Self.documents(in: parameters.arguments)
         let trail = FinderAlias.Trail()
         let outcome = await FinderAlias.$trail.withValue(trail) {
-            await Deadline.run(within: timeout) {
-                do {
-                    return Result<String, any Error>.success(try run(parameters))
-                } catch {
-                    return .failure(error)
+            await ToolStandard.$noticesAddedLater.withValue({ trail.notices }) {
+                await Deadline.run(within: timeout) {
+                    do {
+                        return Result<String, any Error>.success(try run(parameters))
+                    } catch {
+                        return .failure(error)
+                    }
                 }
             }
         }
