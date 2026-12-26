@@ -39,7 +39,7 @@ A document is named in every result and in the log by its file name, beside its 
 
 The server runs inside the macOS App Sandbox, and the sandbox, not the server's own code, decides which files it can reach. It has no setting for folders.
 
-A Finder alias given as a PDF, an image or a folder is followed to its original, and the result says so. An original that is gone or that the server cannot read fails the call. An alias that already stands at `outputURL` is never followed, so nothing is written through it.
+A Finder alias given as a PDF, an image or a folder is followed to its original, and the result says so. An original that is gone or that the server cannot read fails the call. An alias that already stands at `outputURL` is never followed, so nothing is written through it. When `path` is an alias, `expected_name` is the original's file name.
 
 - It can read `~/Desktop`, `~/Documents`, `~/Downloads` and `~/Code`.
 - It creates new files only in `~/Downloads`, through the standard entitlement `com.apple.security.files.downloads.read-write`. Desktop, Documents and Code are read-only home-relative exceptions.
@@ -52,7 +52,7 @@ An error says which of two things refused a path. A refusal by macOS (the sandbo
 
 ## Log
 
-Every call is logged to `~/Library/Logs/codes.eneko.mcp/apple-pdf-mcp-<date>.jsonl`, one JSON object a line, readable by your account only and kept for 90 days. A line holds the time, the server and its version, the tool, its effect, the kind of object, the file name and path of each PDF or folder named in the call (names cut to 60 characters), how many there were, the outcome, the kind of error and the duration. It never holds a password, text from a document or the value of any other argument.
+Every call is logged to `~/Library/Logs/codes.eneko.mcp/apple-pdf-mcp-<date>.jsonl`, one JSON object a line, readable by your account only and kept for 90 days. A line holds the time, the server and its version, the tool, its effect, the kind of object, the file name and path of each PDF, image or folder named in the call (names cut to 60 characters), how many there were, the outcome, the kind of error and the duration. It never holds a password, text from a document or the value of any other argument.
 
 ## Install
 
