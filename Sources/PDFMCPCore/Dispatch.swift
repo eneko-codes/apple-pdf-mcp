@@ -23,25 +23,28 @@ public struct PDFTools: ToolHandler {
     public func handle(_ parameters: ToolCall) async -> ToolOutput {
         let started = ContinuousClock.now
         let objects = Self.documents(in: parameters.arguments)
-        let outcome = await Deadline.run(within: timeout) {
-            do {
-                return Result<String, any Error>.success(try run(parameters))
-            } catch {
-                return .failure(error)
+        let trail = FinderAlias.Trail()
+        let outcome = await FinderAlias.$trail.withValue(trail) {
+            await Deadline.run(within: timeout) {
+                do {
+                    return Result<String, any Error>.success(try run(parameters))
+                } catch {
+                    return .failure(error)
+                }
             }
         }
         switch outcome {
         case .success(let text)?:
-            return ToolOutput(text: text, objects: objects)
+            return ToolOutput(text: ToolStandard.withNotices(trail.notices, text), objects: objects)
         case .failure(let error)?:
-            return failure(error, tool: parameters.name, since: started, objects: objects)
+            return failure(error, tool: parameters.name, since: started, objects: objects, notices: trail.notices)
         case nil:
             let writes =
                 ToolCatalog.all().first { $0.name == parameters.name }?.annotations.readOnlyHint
                 != true
             return failure(
                 ToolError.timedOut(seconds: Int(timeout.components.seconds), writes: writes),
-                tool: parameters.name, since: started, objects: objects)
+                tool: parameters.name, since: started, objects: objects, notices: trail.notices)
         }
     }
 
@@ -70,11 +73,13 @@ public struct PDFTools: ToolHandler {
     }
 
     private func failure(
-        _ error: any Error, tool: String, since started: ContinuousClock.Instant, objects: [TouchedObject]
+        _ error: any Error, tool: String, since started: ContinuousClock.Instant, objects: [TouchedObject],
+        notices: [String]
     ) -> ToolOutput {
         Diagnostics.toolFailed(tool, error: error, since: started, to: log)
         let reported = error as? ToolError ?? ToolError.storeFailure(error.localizedDescription)
-        return ToolOutput(failure: Diagnostics.kind(of: reported), text: reported.message, objects: objects)
+        return ToolOutput(failure: Diagnostics.kind(of: reported), text: ToolStandard.withNotices(notices, reported.message),
+            objects: objects)
     }
 
     private func run(_ parameters: ToolCall) throws -> String {
