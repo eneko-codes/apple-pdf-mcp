@@ -28,7 +28,9 @@ struct CatalogueTests {
         }
         for tool in tools where tool.annotations.readOnlyHint != true {
             #expect(tool.annotations.destructiveHint == false, "\(tool.name) never changes or deletes what exists")
-            #expect(tool.effect == .create, "\(tool.name) creates a new file")
+            #expect(
+                tool.effect == (tool.name.hasSuffix(ChosenFolders.toolSuffix) ? .update : .create),
+                "\(tool.name) creates a new file")
         }
         for tool in tools where tool.annotations.readOnlyHint == true {
             #expect(tool.effect == .read)

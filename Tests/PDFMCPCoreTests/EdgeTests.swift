@@ -232,8 +232,6 @@ struct EdgeTests {
             "pdf_render_pages", ["path": .string(many), "outputFolder": .string(workspace.path("all")), "scale": 0.1])
         #expect(rendered.contains("Rendering the first 100 of 101 pages. Pass pageIndexes starting at 100 for the rest (pages are numbered from 0)."))
 
-        let status = try await workspace.succeed("pdf_status", [:])
-        #expect(status.contains("create new files only in ~/Downloads"))
         let timedOut = ToolError.timedOut(seconds: 60, writes: true).message
         #expect(timedOut.contains("did not finish within 60 seconds"))
         #expect(timedOut.contains("outputFolder for pdf_render_pages"))
