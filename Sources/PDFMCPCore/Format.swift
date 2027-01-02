@@ -120,27 +120,11 @@ public enum Format {
         ToolStandard.withNotices(notices, json(.object(fields)))
     }
 
-    public static func status(binaryPath: String, folders: [ReachableFolder] = Folders.reachable()) -> String {
-        var text = "PDF scope: this server \(Folders.summary(folders)), fixed by the App Sandbox, and nothing else.\n\n"
-        text += block([
+    public static func status(binaryPath: String, folders: ChosenFolders = .shared) -> String {
+        block([
             ("binary", binaryPath),
             ("process", "pid \(ProcessInfo.processInfo.processIdentifier)"),
-        ])
-        text += "\n\nFolders:\n"
-        text += folders.map { folder in
-            let privacy = folder.isProtectedByPrivacy ? "macOS asks for permission on first use" : "macOS asks for no permission"
-            return "  \(folder.path) — \(folder.access), \(privacy)"
-        }.joined(separator: "\n")
-        text += """
-
-
-            Nothing was opened to produce this text, so it shows no permission dialog and cannot say whether \
-            macOS lets this server into a folder. A tool that opens a PDF reports a refusal with the folder \
-            named; then open System Settings → Privacy & Security → Files & Folders → apple-pdf-mcp and turn \
-            the folder on (add the server with + first if it is not listed). It takes effect at once. Before \
-            macOS 27.3 that list cannot be edited, and the only way is Full Disk Access, which is the whole disk.
-            """
-        return text
+        ]) + "\n\n" + folders.summary + " pdf_choose_folder lets the person choose one."
     }
 
     private static func block(_ rows: [(String, String)]) -> String {

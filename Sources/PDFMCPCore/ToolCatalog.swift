@@ -81,6 +81,7 @@ public enum ToolCatalog {
 
     public static func all() -> [Tool] {
         [
+            ChosenFolders.tool(prefix: "pdf"),
             status, getDocument, listPages, getText, findString, listOutline, insertOutline,
             updateOutline, removeOutline, listAnnotations, addAnnotation, updateAnnotation,
             removeAnnotation, insertPages, insertImages, removePages, exchangePages, updatePage,
@@ -160,7 +161,7 @@ public enum ToolCatalog {
 
     static let pathHelp = "Absolute path of a PDF, or one starting with ~."
 
-    static let outputHelp = "Path of the new PDF, inside ~/Downloads; nothing may exist there yet."
+    static let outputHelp = "Path of the new PDF; nothing may exist there yet."
 
     static let passwordHelp = "The document's password; omitted for an unprotected PDF."
 
@@ -222,7 +223,7 @@ public enum ToolCatalog {
 
     static let status = Tool(
         name: statusName, title: "PDF folders and permissions",
-        description: "Shows the folders this server reads, the one it creates files in, and the program's path.",
+        description: "Shows the folders the person chose for this server, and the program's path.",
         inputSchema: object(properties: [:]),
         annotations: readOnly, effect: .read, on: "folder")
 
@@ -552,12 +553,12 @@ public enum ToolCatalog {
 
     static let renderPages = Tool(
         name: renderPagesName, title: "Render PDF pages to PNG files",
-        description: "Renders pages of a PDF to PNG image files in a folder inside Downloads.",
+        description: "Renders pages of a PDF to PNG image files in a folder.",
         inputSchema: object(
             properties: [
                 "path": string("PDF to render. \(pathHelp)"),
                 "password": string(passwordHelp),
-                "outputFolder": string("Folder for the PNG files, inside ~/Downloads; created when missing."),
+                "outputFolder": string("Folder for the PNG files; created when missing."),
                 "pageIndexes": array(
                     "Pages to render, counted from 0, in order; omitted, all pages.",
                     items: integer("A page, counted from 0.", range: pageIndexRange), maxItems: maximumRenderedPages),
