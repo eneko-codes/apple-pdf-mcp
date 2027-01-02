@@ -98,19 +98,14 @@ struct PathScopeTests {
         try both.requireDistinct(other, from: [source])
     }
 
-    @Test("A refusal names the folder, the permission and where files can be created", arguments: [false, true])
-    func refusalWording(writing: Bool) {
-        let home = "/Users/invented"
-        let protected = ToolError.macOSRefusal(path: home + "/Desktop/a.pdf", writing: writing, home: home)
-        #expect(protected.contains(writing ? "which this server can only read" : "turn on Desktop"))
-        let outside = ToolError.macOSRefusal(path: "/etc/a.pdf", writing: writing, home: home)
-        #expect(outside.contains("outside the folders this server can reach"))
-        #expect(outside.contains("read ~/Desktop, ~/Documents, ~/Code and ~/Downloads, and create new files only in ~/Downloads"))
-        let downloads = ToolError.macOSRefusal(path: home + "/Downloads/a.pdf", writing: writing, home: home)
-        #expect(downloads.contains("turn on Downloads"))
-        let code = ToolError.macOSRefusal(path: home + "/Code/a.pdf", writing: false, home: home)
-        #expect(code.contains("system flag"))
-        #expect(!code.contains("Files & Folders"))
+    @Test("A refusal by macOS names the tool that lets the person choose the folder")
+    func refusalWording() {
+        let folders = ChosenFolders(paths: ["/Users/invented/Work"], canWrite: true)
+        let outside = ToolError.macOSRefusal(path: "/etc/a.pdf", folders: folders)
+        #expect(outside.contains("outside the folders the person chose"))
+        #expect(outside.contains("/Users/invented/Work"))
+        #expect(outside.contains("pdf_choose_folder"))
+        #expect(!ToolError.macOSRefusal(path: "/Users/invented/Work/a.pdf", folders: folders).contains("pdf_choose_folder"))
     }
 
     @Test("A mode refusal is not sent to System Settings")
