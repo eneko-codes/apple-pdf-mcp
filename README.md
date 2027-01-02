@@ -57,7 +57,7 @@ Every call is logged to `~/Library/Logs/codes.eneko.mcp/apple-pdf-mcp-<date>.jso
 
 ### Requirements
 
-- macOS 27 or later on Apple silicon
+- macOS 27.3 or later on Apple silicon
 - Swift 6.0 or later (Xcode 27 ships it)
 - A code signing identity. Ad hoc works, but every rebuild then asks for permission again.
 

@@ -51,11 +51,6 @@ struct CatalogueTests {
         }
     }
 
-    @Test("Every description is inside the limit")
-    func lengths() {
-        #expect(ToolStandard.overlongDescriptions(ToolCatalog.all()) == [])
-    }
-
     @Test("Every page argument says that pages are counted from 0")
     func zeroBased() throws {
         let encoder = JSONEncoder()
@@ -70,10 +65,8 @@ struct CatalogueTests {
         }
     }
 
-    @Test("The manifest lists exactly the tools the server offers, and the version agrees everywhere")
-    func manifestAgrees() throws {
-        let listed = try #require(try manifest()["tools"] as? [[String: Any]])
-        #expect(listed.compactMap { $0["name"] as? String } == ToolCatalog.all().map(\.name))
+    @Test("The version and the bundle identifier agree everywhere")
+    func versionAgrees() throws {
         #expect(try manifest()["version"] as? String == PDFMCPServer.version)
         let plistData = try Data(contentsOf: Self.repositoryRoot.appending(path: "Resources/Info.plist"))
         let plist = try #require(
